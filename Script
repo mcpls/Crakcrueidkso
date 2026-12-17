@@ -1,64 +1,60 @@
 local Players = game:GetService("Players")
-local RunService = game:GetService("RunService")
+local UIS = game:GetService("UserInputService")
 
-local LocalPlayer = Players.LocalPlayer
-local ESP = {}
+local player = Players.LocalPlayer
 
-local function createESP(player)
-    if player == LocalPlayer then return end
+local gui = Instance.new("ScreenGui")
+gui.Name = "PlayerTP"
+gui.ResetOnSpawn = false
+gui.Parent = player.PlayerGui
 
-    local function setup(character)
-        local head = character:WaitForChild("Head", 5)
-        if not head then return end
+local button = Instance.new("TextButton")
+button.Size = UDim2.fromOffset(85, 85)
+button.Position = UDim2.new(0.8, 0, 0.7, 0)
+button.BackgroundColor3 = Color3.fromRGB(30, 180, 80)
+button.Text = "TP\nCLICK"
+button.TextScaled = true
+button.TextColor3 = Color3.new(1,1,1)
+button.Parent = gui
 
-        if ESP[player] then
-            ESP[player]:Destroy()
-        end
+local corner = Instance.new("UICorner")
+corner.CornerRadius = UDim.new(1, 0)
+corner.Parent = button
 
-        local gui = Instance.new("BillboardGui")
-        gui.Name = "PlayerESP"
-        gui.Size = UDim2.new(0, 150, 0, 40)
-        gui.StudsOffset = Vector3.new(0, 2.5, 0)
-        gui.AlwaysOnTop = true
-        gui.Adornee = head
+local function nearestPlayer()
+    local character = player.Character
+    local root = character and character:FindFirstChild("HumanoidRootPart")
+    if not root then return end
 
-        local label = Instance.new("TextLabel")
-        label.Size = UDim2.new(1, 0, 1, 0)
-        label.BackgroundTransparency = 1
-        label.TextColor3 = Color3.fromRGB(0, 255, 0)
-        label.TextStrokeTransparency = 0
-        label.TextScaled = true
-        label.Parent = gui
+    local nearest, distance = nil, math.huge
 
-        gui.Parent = head
-        ESP[player] = gui
-
-        RunService.RenderStepped:Connect(function()
-            if not gui.Parent then return end
-
-            local root = character:FindFirstChild("HumanoidRootPart")
-            local myRoot = LocalPlayer.Character
-                and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
-
-            if root and myRoot then
-                local distance = math.floor(
-                    (root.Position - myRoot.Position).Magnitude
-                )
-
-                label.Text = player.Name .. " [" .. distance .. " studs]"
+    for _, target in ipairs(Players:GetPlayers()) do
+        if target ~= player and target.Character then
+            local targetRoot = target.Character:FindFirstChild("HumanoidRootPart")
+            if targetRoot then
+                local d = (root.Position - targetRoot.Position).Magnitude
+                if d < distance then
+                    nearest = target
+                    distance = d
+                end
             end
-        end)
+        end
     end
 
-    player.CharacterAdded:Connect(setup)
+    return nearest
+end
 
-    if player.Character then
-        setup(player.Character)
+button.Activated:Connect(function()
+    local target = nearestPlayer()
+    if not target then return end
+
+    local character = player.Character
+    local root = character and character:FindFirstChild("HumanoidRootPart")
+    local targetRoot = target.Character
+        and target.Character:FindFirstChild("HumanoidRootPart")
+
+    if root and targetRoot then
+        root.CFrame = targetRoot.CFrame * CFrame.new(0, 0, 4)
+        button.Text = target.Name
     end
-end
-
-for _, player in ipairs(Players:GetPlayers()) do
-    createESP(player)
-end
-
-Players.PlayerAdded:Connect(createESP)
+end)
