@@ -1,143 +1,42 @@
-
+local UserInputService = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
 local Players = game:GetService("Players")
-local UIS = game:GetService("UserInputService")
+local LocalPlayer = Players.LocalPlayer
 
-local Player = Players.LocalPlayer
-local Gui = Instance.new("ScreenGui")
-Gui.Name = "NearestTarget"
-Gui.ResetOnSpawn = false
-Gui.Parent = Player:WaitForChild("PlayerGui")
+local function GetNearestPlayer()
+    local nearest = nil
+    local minDistance = math.huge
+    local playerPart = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
 
--- Circular button
-local Main = Instance.new("TextButton")
-Main.Name = "NearestButton"
-Main.Size = UDim2.fromOffset(85, 85)
-Main.Position = UDim2.new(0.8, 0, 0.65, 0)
-Main.BackgroundColor3 = Color3.fromRGB(35, 35, 45)
-Main.TextColor3 = Color3.new(1, 1, 1)
-Main.Text = "NEAREST"
-Main.TextSize = 14
-Main.Font = Enum.Font.GothamBold
-Main.Parent = Gui
+    if not playerPart then return end
 
-local Corner = Instance.new("UICorner")
-Corner.CornerRadius = UDim.new(1, 0)
-Corner.Parent = Main
-
-local Stroke = Instance.new("UIStroke")
-Stroke.Color = Color3.fromRGB(90, 160, 255)
-Stroke.Thickness = 2
-Stroke.Parent = Main
-
--- Lock button
-local Lock = Instance.new("TextButton")
-Lock.Size = UDim2.fromOffset(100, 35)
-Lock.Position = UDim2.new(0.5, -50, 0, 15)
-Lock.Text = "UNLOCK"
-Lock.Parent = Gui
-
-local Locked = false
-local Dragging = false
-local Moved = false
-local StartPos
-local StartInput
-local ActiveInput
-
-Lock.Activated:Connect(function()
-    Locked = not Locked
-    Lock.Text = Locked and "LOCKED" or "UNLOCK"
-end)
-
-Main.InputBegan:Connect(function(input)
-    if Locked then return end
-
-    if input.UserInputType == Enum.UserInputType.Touch
-    or input.UserInputType == Enum.UserInputType.MouseButton1 then
-        Dragging = true
-        Moved = false
-        StartInput = input.Position
-        StartPos = Main.Position
-        ActiveInput = input
-    end
-end)
-
-UIS.InputChanged:Connect(function(input)
-    if not Dragging then return end
-
-    if input == ActiveInput
-    or input.UserInputType == Enum.UserInputType.MouseMovement then
-
-        local Delta = input.Position - StartInput
-
-        if Delta.Magnitude > 8 then
-            Moved = true
-        end
-
-        Main.Position = UDim2.new(
-            StartPos.X.Scale,
-            StartPos.X.Offset + Delta.X,
-            StartPos.Y.Scale,
-            StartPos.Y.Offset + Delta.Y
-        )
-    end
-end)
-
-UIS.InputEnded:Connect(function(input)
-    if input == ActiveInput then
-        Dragging = false
-        ActiveInput = nil
-    end
-end)
-
-local function FindNearest()
-    local Character = Player.Character
-    local Root = Character and
-        Character:FindFirstChild("HumanoidRootPart")
-
-    if not Root then return nil end
-
-    local Camera = workspace.CurrentCamera
-    local Nearest = nil
-    local Shortest = math.huge
-
-    for _, Target in ipairs(Players:GetPlayers()) do
-        if Target ~= Player and Target.Character then
-            local TargetRoot =
-                Target.Character:FindFirstChild("HumanoidRootPart")
-
-            local Humanoid =
-                Target.Character:FindFirstChildOfClass("Humanoid")
-
-            if TargetRoot and Humanoid and Humanoid.Health > 0 then
-                local Distance =
-                    (Root.Position - TargetRoot.Position).Magnitude
-
-                local ScreenPos, OnScreen =
-                    Camera:WorldToViewportPoint(TargetRoot.Position)
-
-                if OnScreen and Distance < Shortest then
-                    Shortest = Distance
-                    Nearest = Target
+    for _, player in ipairs(Players:GetPlayers()) do
+        if player ~= LocalPlayer and player.Character then
+            local rootPart = player.Character:FindFirstChild("HumanoidRootPart")
+            if rootPart then
+                local distance = (playerPart.Position - rootPart.Position).Magnitude
+                if distance < minDistance then
+                    minDistance = distance
+                    nearest = player
                 end
             end
         end
     end
-
-    return Nearest
+    return nearest
 end
 
-Main.Activated:Connect(function()
-    if Moved then
-        Moved = false
-        return
-    end
-
-    local Target = FindNearest()
-
-    if Target then
-        Main.Text = Target.Name
-        print("Selected:", Target.Name)
-    else
-        Main.Text = "NO PLAYER"
+UserInputService.InputBegan:Connect(function(input, gameProcessed)
+    if gameProcessed then return end
+    if input.KeyCode == Enum.KeyCode.RightControl then
+        local target = GetNearestPlayer()
+        if target and target.Character then
+            local rootPart = target.Character:FindFirstChild("HumanoidRootPart")
+            if rootPart then
+                local clickDetector = rootPart:FindFirstChild("ClickDetector")
+                if clickDetector then
+                    clickDetector:Click()
+                end
+            end
+        end
     end
 end)
